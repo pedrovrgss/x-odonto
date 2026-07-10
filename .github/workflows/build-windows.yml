@@ -1,0 +1,50 @@
+name: build-windows
+
+# Gera o executavel .exe do X-Odonto em uma maquina Windows.
+# - Disparo manual (aba Actions > build-windows > Run workflow), ou
+# - Ao publicar uma tag no formato v* (anexa o .exe a uma Release).
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          pip install pyinstaller
+
+      - name: Gerar executavel
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name X-Odonto
+          --hidden-import fitz
+          packaging/x_odonto_app.py
+
+      - name: Publicar artefato (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: X-Odonto-windows
+          path: dist/X-Odonto.exe
+          if-no-files-found: error
+
+      - name: Anexar a Release (apenas em tags)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/X-Odonto.exe
